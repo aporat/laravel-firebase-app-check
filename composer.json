@@ -1,0 +1,81 @@
+{
+  "name": "aporat/laravel-firebase-app-check",
+  "description": "Firebase App Check for Laravel APIs: a middleware that verifies the X-Firebase-AppCheck token per request with soft and hard enforcement and cached verdicts, a Firebase ID-token sign-in verifier, projects keyed by app name, and fakes for tests",
+  "type": "library",
+  "license": "MIT",
+  "homepage": "https://github.com/aporat/laravel-firebase-app-check",
+  "keywords": [
+    "laravel",
+    "firebase",
+    "app-check",
+    "appcheck",
+    "app-attest",
+    "play-integrity",
+    "id-token",
+    "authentication",
+    "middleware"
+  ],
+  "authors": [
+    {
+      "name": "Adar Porat",
+      "email": "aporat28@gmail.com",
+      "homepage": "https://github.com/aporat",
+      "role": "Developer"
+    }
+  ],
+  "require": {
+    "php": "^8.4",
+    "ext-json": "*",
+    "kreait/firebase-php": "^8.0",
+    "laravel/framework": "^12.0 || ^13.0"
+  },
+  "require-dev": {
+    "larastan/larastan": "^3.0",
+    "laravel/pint": "^1.21",
+    "orchestra/testbench": "^10.0 || ^11.0",
+    "phpstan/phpstan": "^2.0",
+    "phpunit/phpunit": "^12.0 || ^13.0",
+    "symfony/cache": "^7.4 || ^8.0"
+  },
+  "suggest": {
+    "symfony/cache": "Lets Google's public signing keys be cached in your Laravel cache store between requests instead of refetched on every verification"
+  },
+  "autoload": {
+    "psr-4": {
+      "Aporat\\FirebaseAppCheck\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Aporat\\FirebaseAppCheck\\Tests\\": "tests/"
+    }
+  },
+  "config": {
+    "sort-packages": true,
+    "optimize-autoloader": true,
+    "preferred-install": "dist"
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Aporat\\FirebaseAppCheck\\FirebaseAppCheckServiceProvider"
+      ],
+      "aliases": {
+        "AppCheck": "Aporat\\FirebaseAppCheck\\Facades\\AppCheck"
+      }
+    }
+  },
+  "scripts": {
+    "test": "vendor/bin/phpunit",
+    "test-ci": "vendor/bin/phpunit --coverage-text --coverage-clover coverage.xml --log-junit junit.xml",
+    "check": "vendor/bin/pint --test",
+    "fix": "vendor/bin/pint",
+    "analyze": "vendor/bin/phpstan analyse --memory-limit=-1"
+  },
+  "support": {
+    "issues": "https://github.com/aporat/laravel-firebase-app-check/issues",
+    "source": "https://github.com/aporat/laravel-firebase-app-check"
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}
