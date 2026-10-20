@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-10-20
+
 ### Added
 - `firebase-app-check` middleware verifying the `X-Firebase-AppCheck` token per request: soft
   enforcement for reads and for routes taking `firebase-app-check:soft`, hard enforcement otherwise,
