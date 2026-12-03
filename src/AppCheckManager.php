@@ -14,9 +14,12 @@ use Illuminate\Http\Request;
 use Kreait\Firebase\Exception\AppCheck\FailedToVerifyAppCheckToken;
 use Kreait\Firebase\Exception\AppCheck\InvalidAppCheckToken;
 use Kreait\Firebase\Factory;
+use LogicException;
+use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
+use UnexpectedValueException;
 
 /**
  * Verifies App Check tokens against the project they claim, with cached
@@ -140,6 +143,10 @@ class AppCheckManager
         try {
             $response = $this->projects->appCheck($project)->verifyToken($token);
         } catch (FailedToVerifyAppCheckToken|InvalidAppCheckToken $e) {
+            if ($this->isOutage($e)) {
+                return Verdict::unavailable($e->getMessage(), $e);
+            }
+
             $store->put($failedKey, $e->getMessage(), $this->failedTtl());
 
             return Verdict::invalid($e->getMessage(), exception: $e);
@@ -154,6 +161,41 @@ class AppCheckManager
         }
 
         return Verdict::verified();
+    }
+
+    /**
+     * Whether a failure the SDK reports as a bad token is really a check
+     * that could not run. The SDK wraps whatever went wrong while decoding
+     * in the same exception, so a failed fetch of Google's key set (a
+     * transport error, a non-200 answer) or a cache store that threw looks
+     * like a rejected token. A verdict on the token itself has no cause
+     * (the audience or issuer check) or one of the JWT library's own
+     * exceptions; anything else is ours, and must not be cached or blamed
+     * on the caller.
+     */
+    protected function isOutage(Throwable $e): bool
+    {
+        if ($e instanceof InvalidAppCheckToken) {
+            return false;
+        }
+
+        $cause = $e->getPrevious();
+
+        if ($cause === null) {
+            return false;
+        }
+
+        if ($cause instanceof ClientExceptionInterface) {
+            return true;
+        }
+
+        // The key-set fetch reports a non-200 answer as a bare
+        // UnexpectedValueException, the class the JWT verdicts extend.
+        if ($cause instanceof UnexpectedValueException) {
+            return str_starts_with($cause->getMessage(), 'HTTP Error: ');
+        }
+
+        return ! $cause instanceof LogicException;
     }
 
     /**

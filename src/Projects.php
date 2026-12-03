@@ -132,11 +132,15 @@ class Projects
         $factory = (new Factory)->withServiceAccount($credentials);
 
         // Google's public signing keys are cached between requests so token
-        // verification does not refetch them every time. Laravel's PSR-6
-        // bridge needs symfony/cache; without it the SDK keeps them in memory
-        // for the process only.
+        // verification does not refetch them every time. The SDK keeps two
+        // caches, one for the ID-token certificates and one for the App
+        // Check key set, and each falls back to process memory on its own,
+        // so both are pointed at the store. Laravel's PSR-6 bridge needs
+        // symfony/cache; without it the keys live for the process only.
         if (class_exists(Psr16Adapter::class)) {
-            $factory = $factory->withVerifierCache(new Psr16Adapter($this->cache->store($this->cacheStore())));
+            $cache = new Psr16Adapter($this->cache->store($this->cacheStore()));
+
+            $factory = $factory->withVerifierCache($cache)->withKeySetCache($cache);
         }
 
         return $this->factories[$name] = $factory;

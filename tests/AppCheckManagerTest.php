@@ -8,6 +8,9 @@ use Aporat\FirebaseAppCheck\AppCheckManager;
 use Aporat\FirebaseAppCheck\Failure;
 use Aporat\FirebaseAppCheck\Outcome;
 use Aporat\FirebaseAppCheck\Projects;
+use Firebase\JWT\ExpiredException;
+use Firebase\JWT\SignatureInvalidException;
+use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Contracts\Cache\Factory;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\JsonResponse;
@@ -125,6 +128,49 @@ final class AppCheckManagerTest extends TestCase
         self::assertSame(Failure::VerificationError, $first->failure());
         self::assertFalse($second->fromCache);
         self::assertSame(['token', 'token'], $this->sdkCalls);
+    }
+
+    public function test_a_failed_key_fetch_is_an_outage_not_a_bad_token(): void
+    {
+        $causes = [
+            new ConnectException('Connection refused', new \GuzzleHttp\Psr7\Request('GET', 'https://firebaseappcheck.googleapis.com/v1/jwks')),
+            new \UnexpectedValueException('HTTP Error: 503 Service Unavailable for URI "https://firebaseappcheck.googleapis.com/v1/jwks"', 503),
+            new \RuntimeException('The cache store is down.'),
+        ];
+
+        foreach ($causes as $i => $cause) {
+            $this->stubSdk(function (string $token) use ($cause): VerifyAppCheckTokenResponse {
+                throw new FailedToVerifyAppCheckToken($cause->getMessage(), previous: $cause);
+            });
+
+            $first = $this->manager->verify('MyApp', "token-{$i}");
+            $second = $this->manager->verify('MyApp', "token-{$i}");
+
+            self::assertSame(Outcome::Unavailable, $first->outcome, $cause::class);
+            self::assertSame(Failure::VerificationError, $first->failure());
+            self::assertFalse($second->fromCache);
+        }
+    }
+
+    public function test_a_token_the_jwt_library_rejects_is_still_a_bad_token(): void
+    {
+        $causes = [
+            new ExpiredException('Expired token'),
+            new SignatureInvalidException('Signature verification failed'),
+            new \UnexpectedValueException('Wrong number of segments'),
+        ];
+
+        foreach ($causes as $i => $cause) {
+            $this->stubSdk(function (string $token) use ($cause): VerifyAppCheckTokenResponse {
+                throw new FailedToVerifyAppCheckToken($cause->getMessage(), previous: $cause);
+            });
+
+            $first = $this->manager->verify('MyApp', "token-{$i}");
+            $second = $this->manager->verify('MyApp', "token-{$i}");
+
+            self::assertSame(Outcome::Invalid, $first->outcome, $cause::class);
+            self::assertTrue($second->fromCache);
+        }
     }
 
     public function test_an_unconfigured_project_is_an_outage_not_a_bad_token(): void

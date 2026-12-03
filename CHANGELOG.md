@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The App Check key set is now cached in the configured store between requests. Only the ID-token
+  certificates were; the key set fell back to process memory, so under PHP-FPM every token not
+  already in the verdict cache fetched it from Google again.
+- A failed key-set fetch (transport error, non-200 answer) or a cache store that threw during
+  verification is an outage (`Outcome::Unavailable`, `Failure::VerificationError`), no longer a bad
+  token: it is not cached for `failed_ttl` and its message is not shown to the caller.
+
 ## [0.1.0] - 2026-10-20
 
 ### Added

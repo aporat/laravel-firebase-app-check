@@ -14,7 +14,7 @@ Firebase App Check for Laravel APIs: a middleware that verifies the `X-Firebase-
 ## ✨ Features
 
 - **`firebase-app-check` middleware.** Verifies the token against the project the request belongs to through the Firebase Admin SDK. Reads (`GET`, `HEAD`) are soft by default: a missing or failed token is still served, because a token goes missing on perfectly genuine installs (Play Integrity quota, a device without Play Services, a cold start that raced the asynchronous token fetch) and refusing those callers a read helps nobody. Every other method is hard: rejected and reported. Any route can opt into soft mode with `firebase-app-check:soft`, meant for the launch path
-- **Verdicts are cached**, keyed by project and token hash. A good token is honoured for its own remaining life, capped at an hour; a bad token is remembered for a minute. An outage caches nothing, so the next request retries instead of inheriting it. The RSA verification runs once per token, not once per request
+- **Verdicts are cached**, keyed by project and token hash. A good token is honoured for its own remaining life, capped at an hour; a bad token is remembered for a minute. An outage caches nothing, so the next request retries instead of inheriting it; a failed fetch of Google's key set counts as an outage, not as a bad token. The RSA verification runs once per token, not once per request
 - **Multi-app.** Projects are keyed by whatever names the calling app, usually a header like `X-App-Name`; two apps sharing a Firebase project alias one entry. Credentials come as a key file path, the key file's JSON (straight from a secrets manager) or the decoded array
 - **Rejections are a 404 by default**, so a caller probing the API cannot tell an attestation failure from a missing route. Status, body and the log line are all replaceable, and `skipWhen()` exempts whatever you need: a sandbox API level, an internal caller
 - **`IdTokenVerifier`** for sign-in: hands you an `Identity` (uid, email, phone number, provider, claims) from a Firebase ID token, with a clear split between a token the caller should fix (`InvalidIdToken`, a 401) and a check that could not run (`IdTokenVerificationFailed`, a 5xx)
@@ -50,7 +50,7 @@ Route::middleware('firebase-app-check')->group(function () {
 });
 ```
 
-Install `symfony/cache` as well if you want Google's public signing keys cached in your Laravel cache store between requests; without it the SDK keeps them in memory for the life of the process.
+Install `symfony/cache` as well if you want Google's public signing keys (the ID-token certificates and the App Check key set) cached in your Laravel cache store between requests; without it the SDK keeps them in memory for the life of the process.
 
 ---
 

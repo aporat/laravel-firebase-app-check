@@ -7,6 +7,7 @@ namespace Aporat\FirebaseAppCheck\Tests;
 use Aporat\FirebaseAppCheck\Exceptions\ProjectNotConfigured;
 use Aporat\FirebaseAppCheck\Projects;
 use Kreait\Firebase\Factory;
+use Symfony\Component\Cache\Adapter\Psr16Adapter;
 
 final class ProjectsTest extends TestCase
 {
@@ -98,5 +99,16 @@ final class ProjectsTest extends TestCase
         $this->projects->flush();
 
         self::assertNotSame($first, $this->projects->factory('MyApp'));
+    }
+
+    public function test_both_of_the_sdk_key_caches_are_pointed_at_the_store(): void
+    {
+        $factory = $this->projects->factory('MyApp');
+
+        foreach (['verifierCache', 'keySetCache'] as $property) {
+            $cache = (new \ReflectionProperty($factory, $property))->getValue($factory);
+
+            self::assertInstanceOf(Psr16Adapter::class, $cache, $property);
+        }
     }
 }
